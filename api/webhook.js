@@ -11,9 +11,8 @@ export default async function handler(req, res) {
   const update = req.body || {};
 
   try {
-    // Approve Telegram's pre-checkout check so the payment goes through
     if (update.pre_checkout_query) {
-      await fetch(
+      const tgRes = await fetch(
         `https://api.telegram.org/bot${botToken}/answerPreCheckoutQuery`,
         {
           method: 'POST',
@@ -24,10 +23,24 @@ export default async function handler(req, res) {
           })
         }
       );
+      const tgData = await tgRes.json().catch(() => ({}));
+      if (!tgRes.ok || tgData.ok === false) {
+        return res.status(200).json({
+          ok: false,
+          error: tgData.description || 'Failed to answer pre-checkout query'
+        });
+      }
+    }
+
+    if (update.message?.successful_payment) {
+      return res.status(200).json({
+        ok: true,
+        payment: update.message.successful_payment
+      });
     }
 
     return res.status(200).json({ ok: true });
   } catch (err) {
-    return res.status(200).json({ ok: false, error: err.message });
+    return res.status(200).json({ ok: false, error: err?.message || 'Webhook error' });
   }
 }
