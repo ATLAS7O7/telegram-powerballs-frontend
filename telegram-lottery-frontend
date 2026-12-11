@@ -1,42 +1,33 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Home, 
-  Gift, 
-  Users, 
-  History, 
-  Zap, 
-  Trophy, 
-  Sparkles, 
-  Ticket, 
-  Wallet, 
+import {
+  Home,
+  Gift,
+  Users,
+  History,
+  Zap,
+  Trophy,
+  Sparkles,
   Plus,
-  Copy, 
-  Share2, 
-  CheckCircle2, 
-  Flame, 
-  Snowflake,
-  Star,
+  Copy,
   Clock,
   Coins,
   ChevronRight,
-  ShieldCheck,
-  Play,
-  RotateCcw
+  Snowflake,
+  X
 } from 'lucide-react';
 
-/**
- * CHRISTMAS EDITION TELEGRAM MINI APP - POWERBALLS & RUB ONE OUT SCRATCHERS
- * Single-file React component with Tailwind CSS & HTML5 Canvas scratching.
- */
-
-// Asset Placeholders representing the user's uploaded images
 const ASSETS = {
-  POWERBALLS_COVER: "https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=800&q=80", // Photo 3 (IMG_1558)
-  RUB_ONE_OUT_BANNER: "https://images.unsplash.com/photo-1543589077-47d81606c1bf?auto=format&fit=crop&w=800&q=80", // Photo 4 (IMG_1582)
-  SCRATCH_REF: "https://images.unsplash.com/photo-1513151233558-d860c5398176?auto=format&fit=crop&w=800&q=80" // Photo 5 (IMG_1549)
+  POWERBALLS_COVER: "https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=800&q=80",
+  RUB_ONE_OUT_BANNER: "https://images.unsplash.com/photo-1543589077-47d81606c1bf?auto=format&fit=crop&w=800&q=80"
 };
 
-// 4 Custom Scratch-off Tiers
+const GEM_PACKS = [
+  { id: 'pack-100', stars: 1, gems: 100, label: 'Starter Pack' },
+  { id: 'pack-500', stars: 5, gems: 500, label: 'Holiday Pack', badge: 'Popular' },
+  { id: 'pack-1000', stars: 10, gems: 1000, label: 'High Roller' },
+  { id: 'pack-2000', stars: 20, gems: 2000, label: 'VIP Sleigh' }
+];
+
 const SCRATCH_TIERS = [
   {
     id: 'just-the-tip',
@@ -44,7 +35,6 @@ const SCRATCH_TIERS = [
     price: 1,
     gems: 100,
     maxWin: 100,
-    bgGradient: 'from-amber-600 via-yellow-500 to-amber-700',
     topColor: '#d97706',
     winOdds: '1 in 3 Win Rate',
     prizes: [0, 0, 1, 2, 5, 10, 50, 100]
@@ -55,7 +45,6 @@ const SCRATCH_TIERS = [
     price: 5,
     gems: 500,
     maxWin: 500,
-    bgGradient: 'from-emerald-600 via-teal-500 to-emerald-800',
     topColor: '#059669',
     winOdds: '1 in 2.5 Win Rate',
     prizes: [0, 0, 2, 5, 15, 50, 100, 500]
@@ -66,7 +55,6 @@ const SCRATCH_TIERS = [
     price: 10,
     gems: 1000,
     maxWin: 2500,
-    bgGradient: 'from-blue-600 via-indigo-500 to-purple-800',
     topColor: '#2563eb',
     winOdds: '1 in 2 Win Rate',
     prizes: [0, 5, 10, 25, 100, 250, 1000, 2500]
@@ -77,14 +65,12 @@ const SCRATCH_TIERS = [
     price: 20,
     gems: 2000,
     maxWin: 10000,
-    bgGradient: 'from-rose-600 via-red-500 to-red-800',
     topColor: '#dc2626',
     winOdds: '1 in 1.8 Win Rate',
     prizes: [0, 10, 20, 50, 200, 1000, 5000, 10000]
   }
 ];
 
-// Randomized Canvas Art Schemes for Photo 5 aesthetics
 const RANDOM_CANVAS_PATTERNS = [
   { name: 'Candy Spiral', bg: '#7f1d1d', accent: '#fef08a', pattern: 'dots' },
   { name: 'Golden Festive', bg: '#78350f', accent: '#fde047', pattern: 'stripes' },
@@ -93,41 +79,45 @@ const RANDOM_CANVAS_PATTERNS = [
 ];
 
 export default function App() {
-  // Navigation State - Default to 'home' as requested
-  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'rewards' | 'invite' | 'history' | 'earn'
+  const [activeTab, setActiveTab] = useState('home');
 
-  // User & Economy State
+  // Users always start with 0 Gems; all Gems come from paid Telegram Stars (XTR)
   const [tgUser, setTgUser] = useState(null);
-  const [balance, setBalance] = useState(2500); // Starter virtual Gems / points
+  const [balance, setBalance] = useState(0);
+  const [isBuyingGems, setIsBuyingGems] = useState(false);
+  const [showStoreModal, setShowStoreModal] = useState(false);
   const [toast, setToast] = useState(null);
 
-  // PowerBall Lotteries State (3-Hourly, Daily 5PM, Weekly 5PM Friday)
-  const [activePowerballModal, setActivePowerballModal] = useState(null); // null | 'hourly' | 'daily' | 'weekly'
+  // PowerBall Lotteries State
+  const [activePowerballModal, setActivePowerballModal] = useState(null);
   const [selectedMains, setSelectedMains] = useState([]);
   const [selectedPowerball, setSelectedPowerball] = useState(null);
 
-  // Purchased Tickets & Transaction Ledger
+  // Ledger State
   const [tickets, setTickets] = useState([]);
   const [scratchHistory, setScratchHistory] = useState([]);
 
   // Active Scratch Card Game State
   const [activeScratcher, setActiveScratcher] = useState(null);
   const [currentScratchCard, setCurrentScratchCard] = useState(null);
-  const [scratchedPercent, setScratchedPercent] = useState(0);
   const [cardRevealed, setCardRevealed] = useState(false);
   const canvasRef = useRef(null);
   const isScratchingRef = useRef(false);
 
-  // Rewards & Earn Tasks State
-  const [streakDays, setStreakDays] = useState([true, true, true, false, false, false, false]);
+  // Streak & Quests State (no free Gem grants)
+  const [streakDays] = useState([true, true, true, false, false, false, false]);
   const [completedTasks, setCompletedTasks] = useState([]);
 
   // Countdown Timers
-  const [hourlyTimer, setHourlyTimer] = useState(7420); // ~2 hours left
-  const [dailyTimer, setDailyTimer] = useState(28800);  // 8 hours to 5 PM
-  const [weeklyTimer, setWeeklyTimer] = useState(216000); // 2.5 days to Friday 5 PM
+  const [hourlyTimer, setHourlyTimer] = useState(7420);
+  const [dailyTimer, setDailyTimer] = useState(28800);
+  const [weeklyTimer, setWeeklyTimer] = useState(216000);
 
-  // Initialize Telegram WebApp API
+  const showToast = (text, type = 'info') => {
+    setToast({ text, type });
+    setTimeout(() => setToast(null), 3500);
+  };
+
   useEffect(() => {
     if (window.Telegram?.WebApp) {
       const tg = window.Telegram.WebApp;
@@ -138,7 +128,6 @@ export default function App() {
       }
     }
 
-    // Timer Ticker
     const timer = setInterval(() => {
       setHourlyTimer((prev) => (prev > 0 ? prev - 1 : 10800));
       setDailyTimer((prev) => (prev > 0 ? prev - 1 : 86400));
@@ -148,11 +137,6 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  const showToast = (text, type = 'info') => {
-    setToast({ text, type });
-    setTimeout(() => setToast(null), 3500);
-  };
-
   const formatTimer = (seconds) => {
     const hrs = Math.floor(seconds / 3600);
     const mins = Math.floor((seconds % 3600) / 60);
@@ -160,16 +144,59 @@ export default function App() {
     return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
+  // --- TELEGRAM STARS (XTR) PAYMENT FLOW ---
+  const handleBuyGems = async (stars = 5, gems = 500) => {
+    if (isBuyingGems) return;
+    setIsBuyingGems(true);
+
+    try {
+      const res = await fetch('/api/create-invoice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          stars,
+          gems,
+          userId: tgUser?.id || null
+        })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.invoiceLink) {
+        showToast(data.error || `Unable to reach /api/create-invoice (${res.status})`, 'error');
+        return;
+      }
+
+      const tg = window.Telegram?.WebApp;
+      if (tg?.openInvoice) {
+        tg.openInvoice(data.invoiceLink, (status) => {
+          if (status === 'paid') {
+            setBalance((prev) => prev + Number(gems));
+            setShowStoreModal(false);
+            showToast(`Paid ${stars} Stars — +${Number(gems).toLocaleString()} Gems added!`, 'success');
+          } else if (status === 'cancelled') {
+            showToast('Stars payment cancelled.', 'info');
+          } else if (status === 'failed') {
+            showToast('Stars payment failed.', 'error');
+          }
+        });
+      } else {
+        showToast('Invoice created. Open inside Telegram to complete Stars checkout.', 'info');
+      }
+    } catch {
+      showToast('Network error contacting /api/create-invoice.', 'error');
+    } finally {
+      setIsBuyingGems(false);
+    }
+  };
+
   // --- POWERBALL HANDLERS ---
   const toggleMainNumber = (num) => {
     if (selectedMains.includes(num)) {
       setSelectedMains(selectedMains.filter((n) => n !== num));
+    } else if (selectedMains.length < 5) {
+      setSelectedMains([...selectedMains, num].sort((a, b) => a - b));
     } else {
-      if (selectedMains.length < 5) {
-        setSelectedMains([...selectedMains, num].sort((a, b) => a - b));
-      } else {
-        showToast('You can only pick 5 white balls!', 'warning');
-      }
+      showToast('You can only pick 5 main numbers!', 'warning');
     }
   };
 
@@ -186,57 +213,91 @@ export default function App() {
     showToast('Quick Pick numbers selected!', 'success');
   };
 
-  const buyPowerballTicket = (type, costGems) => {
+  const getDrawConfig = (type) => {
+    if (type === 'hourly') return { label: '3-Hourly', cost: 100, jackpot: '$500' };
+    if (type === 'daily') return { label: 'Daily 5 PM', cost: 500, jackpot: '$2,500' };
+    return { label: 'Weekly (Fri 5 PM)', cost: 1000, jackpot: '$10,000' };
+  };
+
+  const buyPowerballTicket = (type) => {
+    const { label, cost } = getDrawConfig(type);
     if (selectedMains.length !== 5 || !selectedPowerball) {
-      showToast('Please pick 5 main numbers & 1 Powerball!', 'warning');
+      showToast('Pick 5 main numbers & 1 Powerball first.', 'warning');
       return;
     }
-    if (balance < costGems) {
-      showToast('Not enough Gems in wallet!', 'error');
+    if (balance < cost) {
+      setActivePowerballModal(null);
+      setShowStoreModal(true);
+      showToast(`Need ${cost} Gems. Buy Stars to top up!`, 'warning');
       return;
     }
 
-    setBalance((prev) => prev - costGems);
-
+    setBalance((prev) => prev - cost);
     const newTicket = {
       id: 'PB-' + Math.floor(100000 + Math.random() * 900000),
-      type: type.toUpperCase(),
+      type: label.toUpperCase(),
       mains: [...selectedMains],
       powerball: selectedPowerball,
-      cost: costGems,
+      cost,
       status: 'ACTIVE DRAW',
-      winAmount: 0,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
-    setTickets([newTicket, ...tickets]);
+    setTickets((prev) => [newTicket, ...prev]);
     setSelectedMains([]);
     setSelectedPowerball(null);
     setActivePowerballModal(null);
-    showToast(`🎄 ${type} Powerball Ticket Purchased!`, 'success');
+    showToast(`${label} Powerball Ticket Purchased!`, 'success');
   };
 
   // --- RUB ONE OUT SCRATCHER HANDLERS ---
+  const initScratchCanvas = (tier) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    const { width, height } = canvas;
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = tier.topColor;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    for (let i = 0; i < 60; i++) {
+      ctx.beginPath();
+      ctx.arc(Math.random() * width, Math.random() * height, Math.random() * 4 + 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 6;
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(tier.title.toUpperCase(), width / 2, height / 2 - 12);
+
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('RUB HERE TO REVEAL WINNERS', width / 2, height / 2 + 16);
+    ctx.shadowBlur = 0;
+  };
+
   const startScratcherGame = (tier) => {
     if (balance < tier.gems) {
-      showToast(`Need ${tier.gems} Gems for ${tier.title}!`, 'error');
+      setShowStoreModal(true);
+      showToast(`Need ${tier.gems} Gems for ${tier.title}. Buy with Stars!`, 'warning');
       return;
     }
 
     setBalance((prev) => prev - tier.gems);
 
-    // Pick random prize based on win odds
     const win = tier.prizes[Math.floor(Math.random() * tier.prizes.length)];
     const pattern = RANDOM_CANVAS_PATTERNS[Math.floor(Math.random() * RANDOM_CANVAS_PATTERNS.length)];
-
-    // Build 3x5 numbers matching Photo 5 style ticket
     const winningNums = [Math.floor(Math.random() * 50) + 1, Math.floor(Math.random() * 50) + 1];
     const playerGrid = Array.from({ length: 15 }, () => ({
       num: Math.floor(Math.random() * 50) + 1,
       prize: win > 0 ? win : Math.floor(Math.random() * 20) + 1
     }));
 
-    // If won, guarantee one player number matches winning numbers
     if (win > 0) {
       playerGrid[Math.floor(Math.random() * 15)] = {
         num: winningNums[0],
@@ -244,57 +305,20 @@ export default function App() {
       };
     }
 
-    const cardData = {
+    setCurrentScratchCard({
       id: 'SCR-' + Math.floor(100000 + Math.random() * 900000),
       tier,
       winAmount: win,
       pattern,
       winningNums,
       playerGrid
-    };
-
-    setCurrentScratchCard(cardData);
+    });
     setActiveScratcher(tier);
     setCardRevealed(false);
-    setScratchedPercent(0);
 
     setTimeout(() => {
-      initScratchCanvas(tier, pattern);
-    }, 150);
-  };
-
-  const initScratchCanvas = (tier, pattern) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    const width = canvas.width;
-    const height = canvas.height;
-
-    // Background metallic cover
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = tier.topColor;
-    ctx.fillRect(0, 0, width, height);
-
-    // Festive snow/gold dust overlay
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
-    for (let i = 0; i < 60; i++) {
-      ctx.beginPath();
-      ctx.arc(Math.random() * width, Math.random() * height, Math.random() * 4 + 1, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Print explicit Title on card surface
-    ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = 'rgba(0,0,0,0.8)';
-    ctx.shadowBlur = 6;
-    ctx.font = 'black 22px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(tier.title.toUpperCase(), width / 2, height / 2 - 15);
-
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('RUB HERE TO REVEAL WINNERS', width / 2, height / 2 + 15);
-    ctx.shadowBlur = 0;
+      initScratchCanvas(tier);
+    }, 100);
   };
 
   const getCanvasPos = (e) => {
@@ -309,44 +333,10 @@ export default function App() {
     };
   };
 
-  const scratchAt = (pos) => {
-    const canvas = canvasRef.current;
-    if (!canvas || cardRevealed) return;
-
-    const ctx = canvas.getContext('2d');
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    ctx.arc(pos.x, pos.y, 28, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Check percent
-    checkScratched();
-  };
-
-  const checkScratched = () => {
-    const canvas = canvasRef.current;
-    if (!canvas || cardRevealed) return;
-
-    const ctx = canvas.getContext('2d');
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const pixels = imageData.data;
-    let transparent = 0;
-
-    for (let i = 3; i < pixels.length; i += 4) {
-      if (pixels[i] === 0) transparent++;
-    }
-
-    const pct = Math.round((transparent / (pixels.length / 4)) * 100);
-    setScratchedPercent(pct);
-
-    if (pct > 55 && !cardRevealed) {
-      revealScratchResult();
-    }
-  };
-
   const revealScratchResult = () => {
+    if (cardRevealed || !currentScratchCard) return;
     setCardRevealed(true);
-    setScratchedPercent(100);
+    isScratchingRef.current = false;
 
     const canvas = canvasRef.current;
     if (canvas) {
@@ -354,11 +344,11 @@ export default function App() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
-    if (currentScratchCard?.winAmount > 0) {
+    if (currentScratchCard.winAmount > 0) {
       setBalance((prev) => prev + currentScratchCard.winAmount);
-      showToast(`🎁 YOU WON $${currentScratchCard.winAmount}! Merry Christmas!`, 'success');
+      showToast(`YOU WON $${currentScratchCard.winAmount} (${currentScratchCard.winAmount} Gems)!`, 'success');
     } else {
-      showToast('Better luck on the next Rub!', 'info');
+      showToast('No match on this card—try another!', 'info');
     }
 
     setScratchHistory((prev) => [
@@ -373,10 +363,31 @@ export default function App() {
     ]);
   };
 
+  const scratchAt = (pos) => {
+    const canvas = canvasRef.current;
+    if (!canvas || cardRevealed) return;
+
+    const ctx = canvas.getContext('2d');
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = imageData.data;
+    let transparent = 0;
+    for (let i = 3; i < pixels.length; i += 4) {
+      if (pixels[i] === 0) transparent++;
+    }
+
+    const pct = Math.round((transparent / (pixels.length / 4)) * 100);
+    if (pct > 50) {
+      revealScratchResult();
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans select-none pb-24 relative overflow-x-hidden">
-      
-      {/* --- CHRISTMAS SNOW PARTICLES OVERLAY --- */}
       <div className="fixed inset-0 pointer-events-none z-30 opacity-40">
         <div className="absolute top-2 left-10 text-white animate-bounce text-xs">❄</div>
         <div className="absolute top-12 right-8 text-white animate-pulse text-sm">❄</div>
@@ -384,7 +395,7 @@ export default function App() {
         <div className="absolute top-2/3 right-12 text-white animate-bounce text-xs">❄</div>
       </div>
 
-      {/* --- HEADER BAR (Profile & Gems Balance) --- */}
+      {/* HEADER BAR */}
       <header className="sticky top-0 z-40 bg-emerald-950/90 backdrop-blur-md border-b border-emerald-800/60 px-4 py-3 flex items-center justify-between shadow-xl">
         <div className="flex items-center space-x-2.5">
           <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-red-600 via-amber-400 to-emerald-500 p-0.5 shadow-md">
@@ -394,53 +405,53 @@ export default function App() {
           </div>
           <div>
             <div className="text-sm font-black text-slate-100 leading-tight flex items-center gap-1">
-              {tgUser?.first_name || 'Omar'}
+              {tgUser?.first_name || 'Player'}
               <span className="text-xs text-emerald-400">🎄</span>
             </div>
-            <div className="text-[10px] text-amber-300 font-mono">@{tgUser?.username || 'Sei_Luv'}</div>
+            <div className="text-[10px] text-amber-300 font-mono">
+              {tgUser?.username ? `@${tgUser.username}` : 'Telegram Stars Store'}
+            </div>
           </div>
         </div>
 
-        {/* Balance Display with + Add Button */}
         <div className="flex items-center space-x-2">
           <div className="bg-slate-900/90 border border-emerald-600/40 rounded-full px-3 py-1 flex items-center space-x-1.5 shadow-inner">
             <Coins className="w-4 h-4 text-amber-400 fill-amber-400" />
             <span className="text-xs font-black font-mono text-emerald-300">{balance.toLocaleString()}</span>
           </div>
           <button
-            onClick={() => {
-              setBalance((p) => p + 500);
-              showToast('Added +500 Free Holiday Gems!', 'success');
-            }}
-            className="w-7 h-7 rounded-full bg-gradient-to-r from-red-600 to-emerald-600 flex items-center justify-center text-white shadow-md active:scale-90 transition-transform"
+            onClick={() => setShowStoreModal(true)}
+            disabled={isBuyingGems}
+            aria-label="Buy Gems with Telegram Stars"
+            className="w-7 h-7 rounded-full bg-gradient-to-r from-red-600 to-emerald-600 flex items-center justify-center text-white shadow-md active:scale-90 transition-transform disabled:opacity-50"
           >
             <Plus className="w-4 h-4" />
           </button>
         </div>
       </header>
 
-      {/* --- TOAST NOTIFICATION --- */}
+      {/* TOAST */}
       {toast && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-sm animate-bounce">
-          <div className={`rounded-xl px-4 py-2.5 shadow-2xl flex items-center space-x-2 text-xs font-bold border ${
-            toast.type === 'success' ? 'bg-emerald-900 border-emerald-400 text-emerald-100' :
-            toast.type === 'error' ? 'bg-red-900 border-red-400 text-red-100' :
-            'bg-slate-900 border-amber-400 text-amber-100'
-          }`}>
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-sm">
+          <div
+            className={`rounded-xl px-4 py-2.5 shadow-2xl flex items-center space-x-2 text-xs font-bold border ${
+              toast.type === 'success'
+                ? 'bg-emerald-900 border-emerald-400 text-emerald-100'
+                : toast.type === 'error'
+                ? 'bg-red-900 border-red-400 text-red-100'
+                : 'bg-slate-900 border-amber-400 text-amber-100'
+            }`}
+          >
             <Sparkles className="w-4 h-4 flex-shrink-0 text-amber-300" />
             <span>{toast.text}</span>
           </div>
         </div>
       )}
 
-      {/* --- TAB CONTENT AREA --- */}
+      {/* MAIN CONTENT */}
       <main className="flex-1 max-w-md w-full mx-auto p-4 space-y-6">
-
-        {/* ================= 1. HOME TAB (DEFAULT MAIN HUB) ================= */}
         {activeTab === 'home' && (
-          <div className="space-y-6 animate-fadeIn">
-            
-            {/* CHRISTMAS HERO BANNER */}
+          <div className="space-y-6">
             <div className="relative rounded-3xl overflow-hidden border-2 border-red-600/40 bg-gradient-to-r from-red-950 via-slate-900 to-emerald-950 p-5 shadow-2xl">
               <div className="flex justify-between items-start">
                 <div>
@@ -450,37 +461,35 @@ export default function App() {
                   <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-400 mt-1">
                     HOLIDAY JACKPOTS
                   </h1>
-                  <p className="text-xs text-slate-300 mt-0.5">Win up to 10,000,000 Gems!</p>
+                  <p className="text-xs text-slate-300 mt-0.5">Top up with Telegram Stars • Play PowerBalls & Scratchers</p>
                 </div>
                 <div className="text-3xl">🎁</div>
               </div>
             </div>
 
-            {/* SECTION 1: POWERBALLS GAMES (3 APPS INSIDE POWERBALLS) */}
             <div className="space-y-3">
-              <div className="flex justify-between items-end">
-                <div>
-                  <h2 className="text-lg font-black text-slate-100 flex items-center gap-1.5">
-                    <Trophy className="w-5 h-5 text-amber-400" /> PowerBalls Lotteries
-                  </h2>
-                  <p className="text-xs text-slate-400">Choose your draw schedule below</p>
-                </div>
+              <div>
+                <h2 className="text-lg font-black text-slate-100 flex items-center gap-1.5">
+                  <Trophy className="w-5 h-5 text-amber-400" /> PowerBalls Lotteries
+                </h2>
+                <p className="text-xs text-slate-400">Choose your draw schedule below</p>
               </div>
 
-              {/* 3 POWERBALL SUB-APPS */}
               <div className="grid grid-cols-1 gap-3">
-                
-                {/* A) 3-HOURLY POWERBALLS */}
-                <div 
+                <div
                   onClick={() => setActivePowerballModal('hourly')}
-                  className="bg-slate-900/90 rounded-2xl p-3.5 border border-emerald-600/30 hover:border-emerald-500 flex items-center space-x-3 cursor-pointer shadow-lg active:scale-98 transition-all"
+                  className="bg-slate-900/90 rounded-2xl p-3.5 border border-emerald-600/30 hover:border-emerald-500 flex items-center space-x-3 cursor-pointer shadow-lg transition-all"
                 >
-                  <img src={ASSETS.POWERBALLS_COVER} alt="PowerBalls" className="w-20 h-20 rounded-xl object-cover border border-amber-400/40 shadow" />
+                  <img
+                    src={ASSETS.POWERBALLS_COVER}
+                    alt="PowerBalls"
+                    className="w-20 h-20 rounded-xl object-cover border border-amber-400/40 shadow"
+                  />
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-black text-emerald-400 uppercase tracking-wider">PowerBalls</span>
                       <span className="text-[10px] font-mono font-bold bg-emerald-950 px-2 py-0.5 rounded-full text-emerald-300 border border-emerald-800">
-                        3-HOURLY
+                        3-HOURLY • 100 GEMS
                       </span>
                     </div>
                     <div className="text-base font-black text-slate-100 mt-0.5">Jackpot: $500</div>
@@ -491,52 +500,56 @@ export default function App() {
                   <ChevronRight className="w-5 h-5 text-slate-500" />
                 </div>
 
-                {/* B) DAILY POWERBALLS (5 PM EVERYDAY) */}
-                <div 
+                <div
                   onClick={() => setActivePowerballModal('daily')}
-                  className="bg-slate-900/90 rounded-2xl p-3.5 border border-red-600/30 hover:border-red-500 flex items-center space-x-3 cursor-pointer shadow-lg active:scale-98 transition-all"
+                  className="bg-slate-900/90 rounded-2xl p-3.5 border border-red-600/30 hover:border-red-500 flex items-center space-x-3 cursor-pointer shadow-lg transition-all"
                 >
-                  <img src={ASSETS.POWERBALLS_COVER} alt="PowerBalls" className="w-20 h-20 rounded-xl object-cover border border-red-400/40 shadow" />
+                  <img
+                    src={ASSETS.POWERBALLS_COVER}
+                    alt="PowerBalls"
+                    className="w-20 h-20 rounded-xl object-cover border border-red-400/40 shadow"
+                  />
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-black text-red-400 uppercase tracking-wider">PowerBalls</span>
                       <span className="text-[10px] font-mono font-bold bg-red-950 px-2 py-0.5 rounded-full text-red-300 border border-red-800">
-                        DAILY 5 PM
+                        DAILY 5 PM • 500 GEMS
                       </span>
                     </div>
                     <div className="text-base font-black text-slate-100 mt-0.5">Jackpot: $2,500</div>
                     <div className="text-xs text-slate-400 flex items-center gap-1 mt-1">
-                      <Clock className="w-3 h-3 text-amber-400" /> Next Draw: 5:00 PM
+                      <Clock className="w-3 h-3 text-amber-400" /> Next Draw: 5:00 PM ({formatTimer(dailyTimer)})
                     </div>
                   </div>
                   <ChevronRight className="w-5 h-5 text-slate-500" />
                 </div>
 
-                {/* C) WEEKLY POWERBALLS (5 PM EVERY FRIDAY) */}
-                <div 
+                <div
                   onClick={() => setActivePowerballModal('weekly')}
-                  className="bg-slate-900/90 rounded-2xl p-3.5 border border-amber-500/30 hover:border-amber-400 flex items-center space-x-3 cursor-pointer shadow-lg active:scale-98 transition-all"
+                  className="bg-slate-900/90 rounded-2xl p-3.5 border border-amber-500/30 hover:border-amber-400 flex items-center space-x-3 cursor-pointer shadow-lg transition-all"
                 >
-                  <img src={ASSETS.POWERBALLS_COVER} alt="PowerBalls" className="w-20 h-20 rounded-xl object-cover border border-amber-400/40 shadow" />
+                  <img
+                    src={ASSETS.POWERBALLS_COVER}
+                    alt="PowerBalls"
+                    className="w-20 h-20 rounded-xl object-cover border border-amber-400/40 shadow"
+                  />
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-black text-amber-400 uppercase tracking-wider">PowerBalls</span>
                       <span className="text-[10px] font-mono font-bold bg-amber-950 px-2 py-0.5 rounded-full text-amber-300 border border-amber-800">
-                        WEEKLY (FRI 5 PM)
+                        WEEKLY • 1,000 GEMS
                       </span>
                     </div>
                     <div className="text-base font-black text-slate-100 mt-0.5">Jackpot: $10,000</div>
                     <div className="text-xs text-slate-400 flex items-center gap-1 mt-1">
-                      <Clock className="w-3 h-3 text-amber-400" /> Friday 5:00 PM
+                      <Clock className="w-3 h-3 text-amber-400" /> Friday 5:00 PM ({formatTimer(weeklyTimer)})
                     </div>
                   </div>
                   <ChevronRight className="w-5 h-5 text-slate-500" />
                 </div>
-
               </div>
             </div>
 
-            {/* SECTION 2: RUB ONE OUT SCRATCHERS */}
             <div className="space-y-3 pt-2">
               <div className="relative rounded-2xl overflow-hidden border border-red-600/40">
                 <img src={ASSETS.RUB_ONE_OUT_BANNER} alt="Rub One Out" className="w-full h-32 object-cover" />
@@ -548,7 +561,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* 4 SCRATCHER CARDS TIERS */}
               <div className="grid grid-cols-2 gap-3">
                 {SCRATCH_TIERS.map((tier) => (
                   <div
@@ -559,8 +571,8 @@ export default function App() {
                     <div>
                       <div className="flex justify-between items-start">
                         <span className="text-xs font-black text-amber-400">{tier.title}</span>
-                        <span className="text-[10px] font-bold bg-emerald-950 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-800">
-                          ${tier.price}
+                        <span className="text-[10px] font-mono font-bold bg-emerald-950 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-800">
+                          {tier.gems} Gems
                         </span>
                       </div>
                       <div className="text-[10px] text-slate-400 mt-1">{tier.winOdds}</div>
@@ -574,21 +586,18 @@ export default function App() {
                 ))}
               </div>
             </div>
-
           </div>
         )}
 
-        {/* ================= 2. REWARDS TAB ================= */}
         {activeTab === 'rewards' && (
-          <div className="space-y-5 animate-fadeIn">
+          <div className="space-y-5">
             <div className="text-center space-y-1">
               <h2 className="text-xl font-black text-slate-100 flex items-center justify-center gap-2">
                 <Gift className="w-5 h-5 text-red-400" /> Holiday Rewards Hub
               </h2>
-              <p className="text-xs text-slate-400">Claim your 7-Day Christmas Login Streak!</p>
+              <p className="text-xs text-slate-400">All Gems are purchased with Telegram Stars (XTR)</p>
             </div>
 
-            {/* 7-DAY STREAK GRID */}
             <div className="grid grid-cols-4 gap-2">
               {['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'].map((day, idx) => (
                 <div
@@ -601,31 +610,27 @@ export default function App() {
                 >
                   <span className="text-[10px] font-bold">{day}</span>
                   <Gift className={`w-5 h-5 ${streakDays[idx] ? 'text-amber-400' : 'text-slate-600'}`} />
-                  <span className="text-[10px] font-mono font-bold">+{(idx + 1) * 100}</span>
+                  <span className="text-[10px] font-mono font-bold">Active</span>
                 </div>
               ))}
             </div>
 
             <button
-              onClick={() => {
-                showToast('Daily Christmas Bonus Claimed (+500 Gems)!', 'success');
-                setBalance((p) => p + 500);
-              }}
+              onClick={() => setShowStoreModal(true)}
               className="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-emerald-600 font-black text-sm text-white shadow-lg active:scale-98 transition-all"
             >
-              Claim Today's Reward (+500 Gems)
+              Buy Gem Pack with Telegram Stars
             </button>
           </div>
         )}
 
-        {/* ================= 3. INVITE TAB ================= */}
         {activeTab === 'invite' && (
-          <div className="space-y-5 animate-fadeIn">
+          <div className="space-y-5">
             <div className="text-center space-y-1">
               <h2 className="text-xl font-black text-slate-100 flex items-center justify-center gap-2">
-                <Users className="w-5 h-5 text-amber-400" /> Invite Friends & Earn
+                <Users className="w-5 h-5 text-amber-400" /> Invite Friends
               </h2>
-              <p className="text-xs text-slate-400">Earn +1,000 Gems for every buddy invited!</p>
+              <p className="text-xs text-slate-400">Share your Telegram Mini App link with friends</p>
             </div>
 
             <div className="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-3">
@@ -638,29 +643,21 @@ export default function App() {
                   className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-slate-400"
                 />
                 <button
-                  onClick={() => showToast('Referral link copied!', 'success')}
+                  onClick={() => {
+                    navigator.clipboard?.writeText(`https://t.me/PowerBallsBot?start=ref_${tgUser?.id || '12345'}`);
+                    showToast('Referral link copied!', 'success');
+                  }}
                   className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-xl text-xs font-bold text-white flex items-center gap-1"
                 >
                   <Copy className="w-3.5 h-3.5" /> Copy
                 </button>
               </div>
             </div>
-
-            <div className="space-y-2">
-              <h3 className="text-xs font-bold text-slate-400 uppercase">Invited Buddies (3)</h3>
-              {['@Alex_Xmas', '@SantaHelper', '@CryptoElf'].map((friend, i) => (
-                <div key={i} className="bg-slate-900 rounded-xl p-3 border border-slate-800 flex justify-between items-center text-xs">
-                  <span className="font-bold text-slate-200">{friend}</span>
-                  <span className="text-emerald-400 font-mono font-bold">+1,000 Gems</span>
-                </div>
-              ))}
-            </div>
           </div>
         )}
 
-        {/* ================= 4. HISTORY TAB ================= */}
         {activeTab === 'history' && (
-          <div className="space-y-5 animate-fadeIn">
+          <div className="space-y-5">
             <div className="text-center space-y-1">
               <h2 className="text-xl font-black text-slate-100 flex items-center justify-center gap-2">
                 <History className="w-5 h-5 text-blue-400" /> Activity History
@@ -677,7 +674,9 @@ export default function App() {
                   <div key={t.id} className="bg-slate-900 p-3 rounded-xl border border-slate-800 flex justify-between items-center">
                     <div>
                       <div className="text-xs font-bold text-amber-400">{t.type} Powerball</div>
-                      <div className="text-[10px] text-slate-500">{t.timestamp}</div>
+                      <div className="text-[10px] text-slate-500">
+                        [{t.mains.join(', ')}] + PB {t.powerball} • {t.timestamp}
+                      </div>
                     </div>
                     <span className="text-xs font-mono font-bold text-emerald-400">Active</span>
                   </div>
@@ -704,41 +703,36 @@ export default function App() {
           </div>
         )}
 
-        {/* ================= 5. EARN TAB ================= */}
         {activeTab === 'earn' && (
-          <div className="space-y-5 animate-fadeIn">
+          <div className="space-y-5">
             <div className="text-center space-y-1">
               <h2 className="text-xl font-black text-slate-100 flex items-center justify-center gap-2">
-                <Zap className="w-5 h-5 text-amber-400" /> Holiday Quests & Quests
+                <Zap className="w-5 h-5 text-amber-400" /> Holiday Quests
               </h2>
-              <p className="text-xs text-slate-400">Complete tasks to earn free Gems!</p>
+              <p className="text-xs text-slate-400">Check off community quests</p>
             </div>
 
             <div className="space-y-2">
               {[
-                { id: 'tg', title: 'Join Official Telegram Channel', reward: 500 },
-                { id: 'tw', title: 'Follow PowerBalls on Twitter', reward: 500 },
-                { id: 'share', title: 'Share Game in Telegram Story', reward: 1000 }
+                { id: 'tg', title: 'Join Official Telegram Channel' },
+                { id: 'tw', title: 'Follow PowerBalls on X' },
+                { id: 'share', title: 'Share Game in Telegram Story' }
               ].map((task) => {
                 const isDone = completedTasks.includes(task.id);
                 return (
                   <div key={task.id} className="bg-slate-900 p-3.5 rounded-2xl border border-slate-800 flex justify-between items-center">
-                    <div>
-                      <div className="text-xs font-bold text-slate-200">{task.title}</div>
-                      <div className="text-[10px] font-mono text-emerald-400">+{task.reward} Gems</div>
-                    </div>
+                    <div className="text-xs font-bold text-slate-200">{task.title}</div>
                     <button
                       disabled={isDone}
                       onClick={() => {
-                        setCompletedTasks([...completedTasks, task.id]);
-                        setBalance((p) => p + task.reward);
-                        showToast(`Task Complete (+${task.reward} Gems)!`, 'success');
+                        setCompletedTasks((prev) => [...prev, task.id]);
+                        showToast('Quest marked complete!', 'success');
                       }}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
                         isDone ? 'bg-slate-800 text-slate-500' : 'bg-emerald-600 text-white hover:bg-emerald-500'
                       }`}
                     >
-                      {isDone ? 'Claimed' : 'Complete'}
+                      {isDone ? 'Completed' : 'Complete'}
                     </button>
                   </div>
                 );
@@ -746,198 +740,235 @@ export default function App() {
             </div>
           </div>
         )}
-
       </main>
 
-      {/* ================= POWERBALL SELECTION MODAL ================= */}
-      {activePowerballModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-5 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b border-slate-800 pb-3">
-              <div>
-                <h3 className="text-lg font-black text-amber-400 uppercase">
-                  PowerBalls ({activePowerballModal})
-                </h3>
-                <p className="text-xs text-slate-400">Pick 5 Main + 1 Powerball</p>
-              </div>
-              <button onClick={() => setActivePowerballModal(null)} className="text-slate-400 hover:text-white">✕</button>
+      {/* TELEGRAM STARS STORE MODAL */}
+      {showStoreModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-amber-300">Buy Gems with Telegram Stars</h3>
+              <button
+                onClick={() => setShowStoreModal(false)}
+                className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-
-            {/* Numbers Display */}
-            <div className="flex justify-center space-x-1">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">
-                  {selectedMains[i] || '?'}
-                </div>
-              ))}
-              <div className="w-8 h-8 rounded-full bg-rose-600 text-white font-bold text-xs flex items-center justify-center">
-                {selectedPowerball || '?'}
-              </div>
-            </div>
-
-            <button onClick={handleQuickPick} className="w-full py-2 bg-slate-800 text-amber-400 text-xs font-bold rounded-xl border border-slate-700">
-              ⚡ Quick Pick
-            </button>
-
-            {/* Main Numbers Grid (1-69) */}
-            <div className="grid grid-cols-7 gap-1 max-h-36 overflow-y-auto">
-              {Array.from({ length: 69 }, (_, i) => i + 1).map((n) => (
+            <p className="text-xs text-slate-400">
+              Current balance: <span className="font-mono font-bold text-emerald-300">{balance.toLocaleString()} Gems</span>
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {GEM_PACKS.map((pack) => (
                 <button
-                  key={n}
-                  onClick={() => toggleMainNumber(n)}
-                  className={`h-7 rounded text-xs font-bold ${selectedMains.includes(n) ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'}`}
+                  key={pack.id}
+                  disabled={isBuyingGems}
+                  onClick={() => handleBuyGems(pack.stars, pack.gems)}
+                  className="bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-amber-400/60 rounded-2xl p-3 text-left space-y-1 transition-all disabled:opacity-50"
                 >
-                  {n}
+                  <div className="text-xs font-black text-emerald-300">{pack.gems.toLocaleString()} Gems</div>
+                  <div className="text-[11px] text-slate-400">{pack.label}</div>
+                  <div className="text-xs font-mono font-bold text-amber-400 pt-1">
+                    {isBuyingGems ? 'Opening...' : `${pack.stars} Stars`}
+                  </div>
                 </button>
               ))}
             </div>
+          </div>
+        </div>
+      )}
 
-            {/* Buy Button */}
+      {/* POWERBALL NUMBER PICKER MODAL */}
+      {activePowerballModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 space-y-4 max-h-[88vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black text-amber-300">
+                  {getDrawConfig(activePowerballModal).label} PowerBall
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Cost: {getDrawConfig(activePowerballModal).cost} Gems • Jackpot {getDrawConfig(activePowerballModal).jackpot}
+                </p>
+              </div>
+              <button
+                onClick={() => setActivePowerballModal(null)}
+                className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-300">Pick 5 Numbers (1–69): {selectedMains.length}/5</span>
+              <button
+                onClick={handleQuickPick}
+                className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-amber-300"
+              >
+                Quick Pick
+              </button>
+            </div>
+
+            <div className="grid grid-cols-10 gap-1">
+              {Array.from({ length: 69 }, (_, i) => i + 1).map((num) => {
+                const picked = selectedMains.includes(num);
+                return (
+                  <button
+                    key={num}
+                    onClick={() => toggleMainNumber(num)}
+                    className={`h-7 rounded text-[11px] font-mono font-bold ${
+                      picked ? 'bg-emerald-500 text-slate-950' : 'bg-slate-950 text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    {num}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div>
+              <div className="text-xs font-bold text-red-300 mb-1.5">
+                Pick 1 PowerBall (1–26): {selectedPowerball ?? '-'}
+              </div>
+              <div className="grid grid-cols-10 gap-1">
+                {Array.from({ length: 26 }, (_, i) => i + 1).map((num) => (
+                  <button
+                    key={num}
+                    onClick={() => setSelectedPowerball(num)}
+                    className={`h-7 rounded text-[11px] font-mono font-bold ${
+                      selectedPowerball === num
+                        ? 'bg-red-500 text-white'
+                        : 'bg-slate-950 text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    {num}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <button
-              onClick={() => buyPowerballTicket(activePowerballModal, 200)}
-              className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-slate-950 font-black text-sm rounded-xl shadow-lg"
+              onClick={() => buyPowerballTicket(activePowerballModal)}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-emerald-600 font-black text-sm text-white shadow-lg"
             >
-              Buy Ticket (200 Gems)
+              Buy Ticket ({getDrawConfig(activePowerballModal).cost} Gems)
             </button>
           </div>
         </div>
       )}
 
-      {/* ================= ACTIVE SCRATCHER GAME MODAL ================= */}
+      {/* SCRATCHER MODAL */}
       {activeScratcher && currentScratchCard && (
-        <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-5 space-y-4 text-center">
-            
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold text-amber-400 uppercase">{activeScratcher.title}</span>
-              <button onClick={() => setActiveScratcher(null)} className="text-slate-400 hover:text-white">✕</button>
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black text-amber-300">{activeScratcher.title}</h3>
+                <p className="text-xs text-slate-400">Card #{currentScratchCard.id}</p>
+              </div>
+              <button
+                onClick={() => setActiveScratcher(null)}
+                className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            {/* Dynamic Photo 5 Style Underneath Card Surface */}
-            <div className="relative w-full aspect-square max-w-[300px] mx-auto rounded-2xl overflow-hidden border-4 border-amber-500/40 shadow-2xl">
-              
-              {/* UNDERNEATH PHOTO 5 MATCHING NUMBERS GRID */}
-              <div 
-                className="absolute inset-0 p-3 flex flex-col justify-between"
-                style={{ backgroundColor: currentScratchCard.pattern.bg }}
-              >
-                {/* Winning Numbers Header */}
-                <div className="bg-black/40 p-2 rounded-xl text-center">
-                  <div className="text-[10px] text-amber-300 font-bold uppercase">WINNING NUMBERS</div>
-                  <div className="flex justify-center space-x-2 mt-1">
-                    {currentScratchCard.winningNums.map((wn, i) => (
-                      <span key={i} className="w-7 h-7 rounded-full bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center">
-                        {wn}
-                      </span>
-                    ))}
+            <div className="relative rounded-2xl overflow-hidden border border-amber-400/40 bg-slate-950 p-4">
+              <div className="text-center text-xs text-slate-300 mb-2">
+                Winning Numbers:{' '}
+                <span className="font-mono font-bold text-amber-300">
+                  {currentScratchCard.winningNums.join(' • ')}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5 text-center">
+                {currentScratchCard.playerGrid.map((cell, idx) => (
+                  <div key={idx} className="bg-slate-900 rounded-lg py-1.5 border border-slate-800">
+                    <div className="text-xs font-mono font-black text-white">{cell.num}</div>
+                    <div className="text-[10px] font-mono text-emerald-400">${cell.prize}</div>
                   </div>
-                </div>
-
-                {/* Player Grid */}
-                <div className="grid grid-cols-5 gap-1">
-                  {currentScratchCard.playerGrid.map((item, i) => (
-                    <div key={i} className="bg-black/50 rounded p-1 text-center border border-white/10">
-                      <div className="text-xs font-bold text-white">{item.num}</div>
-                      <div className="text-[9px] font-mono text-emerald-400">${item.prize}</div>
-                    </div>
-                  ))}
-                </div>
+                ))}
               </div>
 
-              {/* OVERLAY HTML5 CANVAS SCRATCH SURFACE WITH PRINTED TITLE */}
               <canvas
                 ref={canvasRef}
                 width={300}
-                height={300}
-                onMouseDown={(e) => { isScratchingRef.current = true; scratchAt(getCanvasPos(e)); }}
-                onMouseMove={(e) => { if (isScratchingRef.current) scratchAt(getCanvasPos(e)); }}
-                onMouseUp={() => { isScratchingRef.current = false; }}
-                onTouchStart={(e) => { isScratchingRef.current = true; scratchAt(getCanvasPos(e)); }}
-                onTouchMove={(e) => { if (isScratchingRef.current) scratchAt(getCanvasPos(e)); }}
-                onTouchEnd={() => { isScratchingRef.current = false; }}
-                className={`absolute inset-0 w-full h-full cursor-pointer transition-opacity duration-300 ${
-                  cardRevealed ? 'pointer-events-none opacity-0' : 'opacity-100'
+                height={180}
+                onMouseDown={(e) => {
+                  isScratchingRef.current = true;
+                  scratchAt(getCanvasPos(e));
+                }}
+                onMouseMove={(e) => {
+                  if (isScratchingRef.current) scratchAt(getCanvasPos(e));
+                }}
+                onMouseUp={() => {
+                  isScratchingRef.current = false;
+                }}
+                onMouseLeave={() => {
+                  isScratchingRef.current = false;
+                }}
+                onTouchStart={(e) => {
+                  isScratchingRef.current = true;
+                  scratchAt(getCanvasPos(e));
+                }}
+                onTouchMove={(e) => {
+                  if (isScratchingRef.current) scratchAt(getCanvasPos(e));
+                }}
+                onTouchEnd={() => {
+                  isScratchingRef.current = false;
+                }}
+                className={`absolute inset-0 w-full h-full touch-none ${
+                  cardRevealed ? 'pointer-events-none opacity-0 transition-opacity' : 'cursor-pointer'
                 }`}
               />
             </div>
 
-            {/* Controls */}
-            <div className="flex space-x-2">
-              <button onClick={revealScratchResult} className="flex-1 py-2.5 bg-amber-500 text-slate-950 font-bold text-xs rounded-xl">
-                Scratch All
-              </button>
-              <button onClick={() => setActiveScratcher(null)} className="py-2.5 px-4 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl">
-                Close
+            <div className="flex gap-2">
+              {!cardRevealed && (
+                <button
+                  onClick={revealScratchResult}
+                  className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-amber-300"
+                >
+                  Reveal Now
+                </button>
+              )}
+              <button
+                onClick={() => startScratcherGame(activeScratcher)}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-emerald-600 text-xs font-black text-white"
+              >
+                Play Again ({activeScratcher.gems} Gems)
               </button>
             </div>
-
           </div>
         </div>
       )}
 
-      {/* ================= BOTTOM NAVIGATION BAR (MATCHES PHOTO 1 & 2 LAYOUT) ================= */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-lg border-t border-slate-800/80 px-2 py-2">
-        <div className="max-w-md mx-auto flex justify-around items-center">
-          
-          {/* 1. REWARDS */}
-          <button
-            onClick={() => setActiveTab('rewards')}
-            className={`flex flex-col items-center space-y-1 transition-all ${
-              activeTab === 'rewards' ? 'text-amber-400 font-bold' : 'text-slate-500'
-            }`}
-          >
-            <Gift className="w-5 h-5" />
-            <span className="text-[10px]">Rewards</span>
-          </button>
-
-          {/* 2. INVITE */}
-          <button
-            onClick={() => setActiveTab('invite')}
-            className={`flex flex-col items-center space-y-1 transition-all ${
-              activeTab === 'invite' ? 'text-amber-400 font-bold' : 'text-slate-500'
-            }`}
-          >
-            <Users className="w-5 h-5" />
-            <span className="text-[10px]">Invite</span>
-          </button>
-
-          {/* 3. HOME (CENTER HIGHLIGHTED TAB - MATCHES PHOTO 1) */}
-          <button
-            onClick={() => setActiveTab('home')}
-            className={`flex flex-col items-center justify-center transition-all -mt-4 ${
-              activeTab === 'home'
-                ? 'w-12 h-12 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-300 text-slate-950 shadow-lg shadow-amber-400/30 ring-4 ring-slate-950 scale-110'
-                : 'w-10 h-10 rounded-full bg-slate-800 text-slate-400'
-            }`}
-          >
-            <Home className="w-6 h-6" />
-          </button>
-
-          {/* 4. HISTORY */}
-          <button
-            onClick={() => setActiveTab('history')}
-            className={`flex flex-col items-center space-y-1 transition-all ${
-              activeTab === 'history' ? 'text-amber-400 font-bold' : 'text-slate-500'
-            }`}
-          >
-            <History className="w-5 h-5" />
-            <span className="text-[10px]">History</span>
-          </button>
-
-          {/* 5. EARN */}
-          <button
-            onClick={() => setActiveTab('earn')}
-            className={`flex flex-col items-center space-y-1 transition-all ${
-              activeTab === 'earn' ? 'text-amber-400 font-bold' : 'text-slate-500'
-            }`}
-          >
-            <Zap className="w-5 h-5" />
-            <span className="text-[10px]">Earn</span>
-          </button>
-
+      {/* BOTTOM NAVIGATION */}
+      <nav className="fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-2 py-2">
+        <div className="max-w-md mx-auto grid grid-cols-5 gap-1">
+          {[
+            { id: 'home', label: 'Home', icon: Home },
+            { id: 'rewards', label: 'Store', icon: Gift },
+            { id: 'invite', label: 'Invite', icon: Users },
+            { id: 'history', label: 'History', icon: History },
+            { id: 'earn', label: 'Quests', icon: Zap }
+          ].map(({ id, label, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                onClick={() => setActiveTab(id)}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold transition-colors ${
+                  active ? 'text-amber-300 bg-slate-900' : 'text-slate-500 hover:text-slate-300'
+                }`}
+              >
+                <Icon className="w-4 h-4 mb-0.5" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
       </nav>
-
     </div>
   );
 }
